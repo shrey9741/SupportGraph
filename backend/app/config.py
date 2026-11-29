@@ -26,6 +26,11 @@ class Settings:
     token_ttl_hours: float = 8.0
     admin_email: str | None = None  # bootstrap: creates the first admin if there are no users yet
     admin_password: str | None = None
+    # Cost guard for public demos: at most this many new tickets per UTC day across all users (0 = unlimited).
+    daily_ticket_cap: int = 0
+    demo_mode: bool = False  # public demo: no password changes for reviewers
+    demo_reviewer_email: str | None = None  # optional low-privilege account created at startup if missing
+    demo_reviewer_password: str | None = None
 
 
 def get_settings() -> Settings:
@@ -48,4 +53,8 @@ def get_settings() -> Settings:
         token_ttl_hours=float(os.getenv("TOKEN_TTL_HOURS", "8")),
         admin_email=os.getenv("ADMIN_EMAIL") or None,
         admin_password=os.getenv("ADMIN_PASSWORD") or None,
+        daily_ticket_cap=int(os.getenv("DAILY_TICKET_CAP", "0")),
+        demo_mode=os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes", "on"),
+        demo_reviewer_email=os.getenv("DEMO_REVIEWER_EMAIL") or None,
+        demo_reviewer_password=os.getenv("DEMO_REVIEWER_PASSWORD") or None,
     )
