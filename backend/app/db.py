@@ -223,6 +223,12 @@ def list_users(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [dict(r) for r in conn.execute(f"SELECT {PUBLIC_USER_FIELDS} FROM users ORDER BY created_at, id")]
 
 
+def count_tickets_today(conn: sqlite3.Connection) -> int:
+    """Tickets created since 00:00 UTC today (created_at is stored as an ISO UTC string)."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return conn.execute("SELECT COUNT(*) FROM tickets WHERE created_at >= ?", (day,)).fetchone()[0]
+
+
 def count_users(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
