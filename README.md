@@ -12,7 +12,7 @@
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-audit%20log-003B57?logo=sqlite&logoColor=white">
   <img alt="Orchestration" src="https://img.shields.io/badge/Orchestration-LangGraph-1C3C3C">
   <img alt="LLM" src="https://img.shields.io/badge/LLM-Groq-F55036">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-103%20passing-2F9E6B">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-107%20passing-2F9E6B">
   <img alt="Evals" src="https://img.shields.io/badge/evals-held--out%20set-0A9EDC">
 </p>
 
@@ -222,7 +222,7 @@ SupportGraph/
 │   │   ├── schemas.py       # Pydantic models and enums
 │   │   ├── state.py         # shared pipeline state (append-only trace)
 │   │   └── config.py        # settings from .env
-│   └── tests/               # 103 tests: guardrail rules, routing, fail-closed, API, auth, product-fact lookups
+│   └── tests/               # 107 tests: guardrail rules, routing, fail-closed, API, auth, product-fact lookups
 ├── frontend/
 │   └── src/
 │       ├── pages/           # LiveConsole, ReviewQueue, Audit, Dashboard
@@ -257,7 +257,7 @@ pip install -r backend/requirements.txt
 
 cp .env.example .env        # then edit .env
 cd backend
-python -m pytest -q         # 103 tests
+python -m pytest -q         # 107 tests
 python -m uvicorn app.main:app --reload     # http://127.0.0.1:8000  (docs at /docs)
 ```
 
@@ -275,6 +275,13 @@ npm run dev                 # http://localhost:5173
 python scripts/seed_demo.py --limit 30
 ```
 
+### Hosted demo
+
+`render.yaml` and [docs/DEPLOY.md](docs/DEPLOY.md) describe a free Render deployment (Docker API plus static UI) with
+the 120b model, a **daily ticket cap** (`DAILY_TICKET_CAP`) so a public link cannot drain the LLM quota, a one-click
+low-privilege demo reviewer, and no password changes for reviewers (`DEMO_MODE`). On free hosting the API sleeps when
+idle and its database is wiped on restart, so treat it as a demo, not a production deployment.
+
 ### Configuration (`.env`)
 
 | Variable | Default | Meaning |
@@ -291,6 +298,7 @@ python scripts/seed_demo.py --limit 30
 | `JWT_SECRET` | none | Token signing key, 32+ characters. The API refuses to start with login on and a short or missing key. |
 | `TOKEN_TTL_HOURS` | `8` | Login lifetime |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | none | Creates the first admin when the database has no users |
+| `DEMO_MODE`, `DAILY_TICKET_CAP`, `DEMO_REVIEWER_EMAIL`, `DEMO_REVIEWER_PASSWORD` | off, `0` (no cap), none | Public-demo guards: block reviewer password changes, cap new tickets per UTC day (HTTP 429 beyond it), create a reviewer account at startup |
 
 The frontend reads `VITE_API_URL` (see `frontend/.env.example`) if the API is not at `http://127.0.0.1:8000`.
 
@@ -558,7 +566,8 @@ These fixes were written while looking at held-out v1, so v1 cannot validate the
 - [ ] Close the remaining 20b injection miss (config-extraction wording), validate on a fresh held-out v4
 - [x] FAQ lookup tools (typed, non-retrieval) and grounding check, implemented; effect to be measured on v4
 - [x] Authentication and per-reviewer accounts (scrypt, JWT, admin and reviewer roles)
-- [ ] Dockerfile and a hosted demo
+- [x] Dockerfile and docker compose
+- [ ] Hosted demo (config ready in `render.yaml`; the live link goes here once it is deployed)
 
 ---
 
