@@ -4,6 +4,11 @@ import { LogIn, Network } from "lucide-react";
 import { useAuth } from "../lib/auth.jsx";
 import { Button, ErrorNote } from "../components/ui.jsx";
 
+// Optional one-click demo sign-in for a public deployment. These are baked into the build, so they must
+// belong to a low-privilege reviewer account and never to an admin.
+const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL;
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD;
+
 export default function Login() {
   const { status, authRequired, login } = useAuth();
   const nav = useNavigate();
@@ -15,12 +20,12 @@ export default function Login() {
 
   if (status === "ready") return <Navigate to={authRequired ? from : "/"} replace />;
 
-  async function submit(e) {
+  async function submit(e, creds) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      await login(creds?.email ?? email.trim(), creds?.password ?? password);
       nav(from, { replace: true });
     } catch (err) {
       setError(err.message);
@@ -51,6 +56,12 @@ export default function Login() {
         <Button type="submit" variant="primary" icon={LogIn} disabled={busy || !email || !password} className="mt-5 w-full">
           {busy ? "Signing in…" : "Sign in"}
         </Button>
+        {DEMO_EMAIL && DEMO_PASSWORD && (
+          <Button type="button" icon={Network} disabled={busy} className="mt-2 w-full"
+            onClick={(e) => submit(e, { email: DEMO_EMAIL, password: DEMO_PASSWORD })}>
+            Try the demo as a reviewer
+          </Button>
+        )}
         <p className="mt-4 text-center text-[11px] text-muted">Accounts are created by an administrator.</p>
       </form>
     </div>
