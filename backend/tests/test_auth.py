@@ -215,3 +215,52 @@ def test_login_disabled_server_lets_requests_through(tmp_path):
     assert c.get("/health").json()["auth_required"] is False
     assert c.get("/tickets").status_code == 200
     assert c.post("/auth/login", json={"email": "a@b.co", "password": "x"}).status_code == 400
+
+
+# ------------------------------------------------------------------ public demo settings
+
+def demo_client(tmp_path, **extra):
+    from fastapi.testclient import TestClient
+    from app.api import create_app
+    from app.config import Settings
+    s = Settings(llm_provider="stub", database_path=str(tmp_path / "d.db"), jwt_secret="x" * 40,
+                 admin_email="admin@example.com", admin_password="AdminPass1", **extra)
+    return TestClient(create_app(s))
+
+
+def login(c, email, pw):
+    return c.post("/auth/login", json={"email": email, "password": pw})
+
+
+def test_demo_reviewer_is_created_on_startup_as_a_reviewer(tmp_path):
+    c = demo_client(tmp_path, demo_reviewer_email="demo@example.com", demo_reviewer_password="DemoPass1")
+    r = login(c, "demo@example.com", "DemoPass1")
+    assert r.status_code == 200 and r.json()["user"]["role"] == "reviewer"
+    assert c.get("/users", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).status_code == 403
+
+
+def test_weak_demo_reviewer_password_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="DEMO_REVIEWER_PASSWORD"):
+        demo_client(tmp_path, demo_reviewer_email="demo@example.com", demo_reviewer_password="weak")
+
+
+def test_demo_mode_blocks_reviewer_password_changes_but_not_admins(tmp_path):
+    c = demo_client(tmp_path, demo_mode=True, demo_reviewer_email="demo@example.com", demo_reviewer_password="DemoPass1")
+    assert c.get("/health").json()["demo"] is True
+    body = {"current_password": "DemoPass1", "new_password": "Another1Pass"}
+    tok = login(c, "demo@example.com", "DemoPass1").json()["access_token"]
+    assert c.post("/auth/change-password", json=body, headers={"Authorization": f"Bearer {tok}"}).status_code == 403
+    atok = login(c, "admin@example.com", "AdminPass1").json()["access_token"]
+    ok = {"current_password": "AdminPass1", "new_password": "NewAdmin1Pass"}
+    assert c.post("/auth/change-password", json=ok, headers={"Authorization": f"Bearer {atok}"}).status_code == 200
+
+
+def test_daily_ticket_cap_returns_429_and_allows_repeats_of_existing_ids(tmp_path):
+    c = demo_client(tmp_path, daily_ticket_cap=2)
+    h = {"Authorization": f"Bearer {login(c, 'admin@example.com', 'AdminPass1').json()['access_token']}"}
+    for i in range(2):
+        assert c.post("/tickets?wait=true", json={"text": f"How do I reset my password {i}?", "ticket_id": f"c{i}"}, headers=h).status_code == 201
+    over = c.post("/tickets?wait=true", json={"text": "One more please", "ticket_id": "c9"}, headers=h)
+    assert over.status_code == 429 and "Daily demo limit" in over.json()["detail"]
+    again = c.post("/tickets?wait=true", json={"text": "How do I reset my password 0?", "ticket_id": "c0"}, headers=h)
+    assert again.status_code == 200 and again.json()["already_existed"]
