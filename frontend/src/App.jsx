@@ -19,7 +19,7 @@ function Gate() {
       <div className="grid h-full place-items-center px-4 text-center">
         <div>
           <div className="mb-1 font-medium">Cannot reach the API</div>
-          <div className="mb-4 max-w-sm text-sm text-muted">{error}. Check that the backend is running and that VITE_API_URL points at it.</div>
+          <div className="mb-4 max-w-sm text-sm text-muted">{error}. Check that the backend is running and that VITE_API_URL points at it. On free hosting the server sleeps when idle, so the first request can take up to a minute: wait a little, then try again.</div>
           <Button onClick={refresh}>Try again</Button>
         </div>
       </div>
