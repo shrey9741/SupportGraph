@@ -1,0 +1,54 @@
+# Render Blueprint: one API (Docker) and one static site. Free plans sleep when idle and lose their
+# database on restart, which is fine for a demo (accounts are recreated from environment variables).
+# Steps are in docs/DEPLOY.md. Values marked sync: false are typed into the Render dashboard, not committed.
+services:
+  - type: web
+    name: supportgraph-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: LLM_PROVIDER
+        value: groq
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b   # flagged 11 of 12 new injections on held-out v4, against 5 of 12 for the 20b
+      - key: GROQ_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true          # Render makes a long random value
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_MODE
+        value: "true"
+      - key: DAILY_TICKET_CAP
+        value: "40"
+      - key: DEMO_REVIEWER_EMAIL
+        sync: false
+      - key: DEMO_REVIEWER_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false                  # the static site's URL, e.g. https://supportgraph-web.onrender.com
+
+  - type: web
+    name: supportgraph-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false                  # the API's URL, e.g. https://supportgraph-api.onrender.com
+      - key: VITE_DEMO_EMAIL
+        sync: false
+      - key: VITE_DEMO_PASSWORD
+        sync: false
