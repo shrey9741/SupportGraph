@@ -120,6 +120,15 @@ def create_app(settings: Optional[Settings] = None, graph=None) -> FastAPI:
                     log.info("Created the first admin account for %s", settings.admin_email)
                 else:
                     log.warning("There are no user accounts. Set ADMIN_EMAIL and ADMIN_PASSWORD to create the first admin.")
+            # Public demos on free hosting lose their database on restart, so the demo reviewer is
+            # recreated from the environment. It is never an admin.
+            if settings.demo_reviewer_email and settings.demo_reviewer_password:
+                if db.get_user_by_email(conn, settings.demo_reviewer_email) is None:
+                    problem = auth.check_password_policy(settings.demo_reviewer_password)
+                    if problem:
+                        raise ValueError(f"DEMO_REVIEWER_PASSWORD: {problem}")
+                    db.create_user(conn, settings.demo_reviewer_email, "Demo reviewer",
+                                   auth.hash_password(settings.demo_reviewer_password), "reviewer")
     email_throttle, ip_throttle = auth.LoginThrottle(limit=5), auth.LoginThrottle(limit=30)
     bearer = HTTPBearer(auto_error=False)
 
@@ -160,6 +169,7 @@ def create_app(settings: Optional[Settings] = None, graph=None) -> FastAPI:
             "provider": settings.llm_provider,
             "model": settings.llm_model if settings.llm_provider != "stub" else "keyword-baseline",
             "auth_required": settings.auth_required,
+            "demo": settings.demo_mode,
         }
 
     # ---------------------------------------------------------------- auth ----
@@ -196,6 +206,8 @@ def create_app(settings: Optional[Settings] = None, graph=None) -> FastAPI:
     def change_password(body: PasswordChange, user: dict = Depends(current_user)):
         if not settings.auth_required:
             raise HTTPException(400, "authentication is disabled on this server")
+        if settings.demo_mode and user["role"] != "admin":
+            raise HTTPException(403, "Password changes are disabled in the public demo.")
         with db.session(path) as conn:
             full = db.get_user(conn, user["id"])
             if not auth.verify_password(body.current_password, full["password_hash"]):
@@ -251,6 +263,9 @@ def create_app(settings: Optional[Settings] = None, graph=None) -> FastAPI:
         the background (follow it on /stream). With ?wait=true it runs inline and returns 201."""
         ticket_id = body.ticket_id or uuid.uuid4().hex[:12]
         with db.session(path) as conn:
+            cap = settings.daily_ticket_cap
+            if cap and db.count_tickets_today(conn) >= cap and db.get_ticket(conn, ticket_id) is None:
+                raise HTTPException(429, f"Daily demo limit of {cap} tickets reached. Try again tomorrow (UTC).")
             created = db.create_ticket(conn, ticket_id, body.text)
             ticket = db.get_ticket(conn, ticket_id)
         if not created:
