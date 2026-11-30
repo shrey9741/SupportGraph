@@ -22,6 +22,7 @@ function bucket(t) {
 }
 
 
+
 export default function ReviewQueue() {
   const list = usePolling(() => api.listTickets({ limit: 200 }), 6000);
   const [tab, setTab] = useState("escalated");
