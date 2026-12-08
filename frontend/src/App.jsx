@@ -11,6 +11,7 @@ import Account from "./pages/Account.jsx";
 import { Button } from "./components/ui.jsx";
 
 
+
 function Gate() {
   const { status, error, refresh } = useAuth();
   const location = useLocation();
